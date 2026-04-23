@@ -15,6 +15,7 @@ import {
 import { cleanDemoApplication } from '../lib/demoMode';
 
 type CaseStatus = 'auto-approved' | 'manual-review' | 'escalated';
+type SelectedCaseStatus = CaseStatus | null;
 
 type CaseOutcome = {
   applicantName: string;
@@ -110,6 +111,30 @@ function getStatusBadge(status: CaseStatus): StatusBadgeStatus {
   return 'review';
 }
 
+function getAiReviewLabel(decision: AnalysisResult['decision']) {
+  if (decision === 'auto') {
+    return 'Auto-Approval';
+  }
+
+  if (decision === 'escalate') {
+    return 'Escalate';
+  }
+
+  return 'Manual Review';
+}
+
+function getAiReviewTone(decision: AnalysisResult['decision']) {
+  if (decision === 'auto') {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+  }
+
+  if (decision === 'escalate') {
+    return 'border-rose-200 bg-rose-50 text-rose-800';
+  }
+
+  return 'border-amber-200 bg-amber-50 text-amber-800';
+}
+
 function getRiskLevel(result: AnalysisResult) {
   if (result.decision === 'escalate' || result.anomalyScore < 45) {
     return 'High';
@@ -172,12 +197,11 @@ export default function Decision() {
   const application = useMemo(getStoredApplication, []);
   const result = useMemo(() => getStoredAnalysis(application), [application]);
   const scenario = sessionStorage.getItem('visaiq.scenario') || 'Submitted case';
-  const recommendedStatus = getRecommendedStatus(result.decision);
-  const [status, setStatus] = useState<CaseStatus>(recommendedStatus);
+  const [status, setStatus] = useState<SelectedCaseStatus>(null);
   const [confirmation, setConfirmation] = useState('');
   const documents = normalizeDocuments(application.documents);
   const riskLevel = getRiskLevel(result);
-  const statusLabel = getStatusLabel(status);
+  const statusLabel = status ? getStatusLabel(status) : 'Awaiting Decision';
 
   function handleDecisionAction(nextStatus: CaseStatus) {
     const nextStatusLabel = getStatusLabel(nextStatus);
@@ -246,13 +270,31 @@ export default function Decision() {
           </div>
           <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4">
             <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Final Status
+              AI Review Result
             </p>
             <div className="mt-2 flex flex-wrap items-center gap-3">
-              <StatusBadge status={getStatusBadge(status)} />
-              <p className="text-lg font-semibold text-slate-950">
-                {statusLabel}
+              <p
+                className={[
+                  'inline-flex rounded-md border px-3 py-2 text-lg font-semibold',
+                  getAiReviewTone(result.decision),
+                ].join(' ')}
+              >
+                {getAiReviewLabel(result.decision)}
               </p>
+            </div>
+            <div className="mt-3 border-t border-slate-200 pt-3">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Final Status
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-3">
+                {status ? (
+                  <StatusBadge status={getStatusBadge(status)} />
+                ) : (
+                  <p className="text-sm font-semibold text-slate-700">
+                    {statusLabel}
+                  </p>
+                )}
+              </div>
             </div>
           </div>
         </div>
