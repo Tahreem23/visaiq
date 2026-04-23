@@ -22,9 +22,6 @@ export default function Sidebar() {
             <p className="text-base font-semibold tracking-tight text-slate-950">
               VisaIQ
             </p>
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-              Enterprise Review
-            </p>
           </div>
         </div>
       </div>
@@ -56,11 +53,6 @@ export default function Sidebar() {
           </div>
         ))}
       </nav>
-
-      <div className="border-t border-slate-200/80 px-6 py-4">
-        <p className="text-xs text-slate-500">Operational environment</p>
-        <p className="mt-1 text-sm font-medium text-slate-800">Production</p>
-      </div>
     </aside>
   );
 }
