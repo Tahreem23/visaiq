@@ -16,8 +16,8 @@ export default function PageShell({ title, description }: PageShellProps) {
         </p>
       </div>
 
-      <div className="rounded border border-dashed border-slate-300 bg-white p-8 shadow-soft">
-        <div className="min-h-80 rounded border border-slate-200 bg-slate-50" />
+      <div className="enterprise-surface border-dashed p-8">
+        <div className="enterprise-muted-surface min-h-80" />
       </div>
     </section>
   );

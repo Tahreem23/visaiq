@@ -37,12 +37,12 @@ export default function ScoreCard({
   const tone = getScoreTone(normalizedScore, maxScore);
 
   return (
-    <article className="rounded border border-slate-200 bg-white p-5 shadow-soft">
+    <article className="enterprise-surface min-h-40 p-5 transition duration-200 hover:-translate-y-0.5 hover:shadow-panel">
       <div className="flex items-start justify-between gap-4">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{title}</p>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold text-slate-500">{title}</p>
           {description ? (
-            <p className="mt-2 text-sm leading-5 text-slate-600">
+            <p className="mt-2 text-sm leading-6 text-slate-600">
               {description}
             </p>
           ) : null}
@@ -55,6 +55,19 @@ export default function ScoreCard({
         >
           {normalizedScore}
         </div>
+      </div>
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-slate-100">
+        <div
+          className={[
+            'h-full rounded-full transition-all duration-500',
+            tone === 'green'
+              ? 'bg-emerald-500'
+              : tone === 'yellow'
+                ? 'bg-amber-500'
+                : 'bg-rose-500',
+          ].join(' ')}
+          style={{ width: `${(normalizedScore / maxScore) * 100}%` }}
+        />
       </div>
     </article>
   );

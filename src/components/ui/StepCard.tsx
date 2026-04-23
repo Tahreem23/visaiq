@@ -14,7 +14,7 @@ export default function StepCard({
   status,
 }: StepCardProps) {
   return (
-    <article className="rounded border border-slate-200 bg-white p-5 shadow-soft">
+    <article className="enterprise-surface p-5 transition duration-200 hover:shadow-panel">
       <div className="flex items-start gap-4">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded bg-brand-50 text-sm font-semibold text-brand-800 ring-1 ring-inset ring-brand-100">
           {step}

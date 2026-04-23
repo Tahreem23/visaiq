@@ -260,30 +260,30 @@ export function analyzeApplication(application: ApplicationInput): AnalysisResul
     reasons: getReasons(signals),
     scoreExplanations: {
       documentAuthenticityScore: signals.duplicateDocument
-        ? 'Low score because the same uploaded file appears in more than one required document slot.'
+        ? 'The same uploaded file appears in more than one required document slot.'
         : signals.poorQualityDocuments
           ? 'Reduced score because document quality issues make authenticity checks less reliable.'
-          : 'High score because required documents are present, readable, and do not show duplicate-file signals.',
+          : 'Required documents are present, readable, and do not show duplicate-file signals.',
       consistencyScore: signals.salaryMismatch
-        ? 'Low score because salary evidence conflicts with the declared applicant salary.'
+        ? 'Salary evidence conflicts with the declared applicant salary.'
         : signals.duplicateDocument
           ? 'Reduced score because duplicate evidence weakens cross-document consistency.'
-          : 'High score because applicant details and supporting documents align.',
+          : 'Applicant details and supporting documents align.',
       plausibilityScore: signals.salaryMismatch
         ? 'Reduced score because the income profile is not plausible against the available supporting evidence.'
-        : 'High score because the applicant profile, role, salary, visa type, and duration are coherent.',
+        : 'The applicant profile, role, salary, visa type, and duration are coherent.',
       anomalyScore: signals.duplicateDocument
-        ? 'Low score because duplicate document use is treated as a high-risk anomaly.'
+        ? 'Duplicate document use is treated as a high-risk anomaly.'
         : signals.salaryMismatch
           ? 'Reduced score because salary variance is an exception requiring reviewer attention.'
           : signals.poorQualityDocuments
             ? 'Reduced score because poor-quality files can hide extraction and verification anomalies.'
-            : 'High score because no duplicate, mismatch, or unusual document signals were detected.',
+            : 'No duplicate, mismatch, or unusual document signals were detected.',
       dataQualityScore: signals.poorQualityDocuments
-        ? 'Low score because scans show quality issues such as blur, glare, skew, or cropped content.'
+        ? 'Scans show quality issues such as blur, glare, skew, or cropped content.'
         : signals.missingRequiredData
           ? 'Reduced score because required fields or document uploads are incomplete.'
-          : 'High score because the application fields are complete and documents are readable.',
+          : 'The application fields are complete and documents are readable.',
       finalConfidenceScore:
         'Weighted confidence score combining authenticity, consistency, plausibility, anomaly, and data-quality signals.',
     },

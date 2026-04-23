@@ -3,7 +3,11 @@ import type { ApplicationInput } from './aiEngine';
 const demoStorageKeys = {
   application: 'visaiq.application',
   scenario: 'visaiq.scenario',
+  scenarioId: 'visaiq.scenarioId',
   demoMode: 'visaiq.demoMode',
+  reviewRun: 'visaiq.reviewRun',
+  analysis: 'visaiq.analysis',
+  caseOutcome: 'visaiq.caseOutcome',
   demoStartedAt: 'visaiq.demoStartedAt',
 };
 
@@ -154,12 +158,16 @@ export function startDemoMode(scenarioId: DemoScenarioId = 'clean-case') {
     demoScenarios.find((demoScenario) => demoScenario.id === scenarioId) ??
     demoScenarios[0];
 
+  sessionStorage.removeItem(demoStorageKeys.analysis);
+  sessionStorage.removeItem(demoStorageKeys.caseOutcome);
   sessionStorage.setItem(
     demoStorageKeys.application,
     JSON.stringify(scenario.application),
   );
   sessionStorage.setItem(demoStorageKeys.scenario, scenario.label);
+  sessionStorage.setItem(demoStorageKeys.scenarioId, scenario.id);
   sessionStorage.setItem(demoStorageKeys.demoMode, 'active');
+  sessionStorage.setItem(demoStorageKeys.reviewRun, 'active');
   sessionStorage.setItem(demoStorageKeys.demoStartedAt, new Date().toISOString());
 }
 
@@ -171,9 +179,27 @@ export function completeDemoMode() {
   sessionStorage.setItem(demoStorageKeys.demoMode, 'complete');
 }
 
+export function startReviewRun() {
+  sessionStorage.removeItem(demoStorageKeys.analysis);
+  sessionStorage.removeItem(demoStorageKeys.caseOutcome);
+  sessionStorage.setItem(demoStorageKeys.reviewRun, 'active');
+}
+
+export function isReviewRunActive() {
+  return sessionStorage.getItem(demoStorageKeys.reviewRun) === 'active';
+}
+
+export function completeReviewRun() {
+  sessionStorage.setItem(demoStorageKeys.reviewRun, 'complete');
+}
+
 export function clearDemoApplication() {
   sessionStorage.removeItem(demoStorageKeys.application);
   sessionStorage.removeItem(demoStorageKeys.scenario);
+  sessionStorage.removeItem(demoStorageKeys.scenarioId);
   sessionStorage.removeItem(demoStorageKeys.demoMode);
+  sessionStorage.removeItem(demoStorageKeys.reviewRun);
+  sessionStorage.removeItem(demoStorageKeys.analysis);
+  sessionStorage.removeItem(demoStorageKeys.caseOutcome);
   sessionStorage.removeItem(demoStorageKeys.demoStartedAt);
 }

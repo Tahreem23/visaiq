@@ -8,25 +8,25 @@ export default function TopNavbar() {
     appRoutes[0];
 
   return (
-    <header className="sticky top-0 z-10 border-b border-slate-200 bg-white/95 backdrop-blur">
-      <div className="flex min-h-16 items-center justify-between gap-4 px-6 lg:px-8">
-        <div>
+    <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur-xl">
+      <div className="flex min-h-16 items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-brand-700">
             VisaIQ
           </p>
-          <h1 className="text-lg font-semibold tracking-tight text-slate-950">
+          <h1 className="truncate text-lg font-semibold tracking-tight text-slate-950">
             {currentRoute.label}
           </h1>
         </div>
 
-        <nav className="flex max-w-full gap-2 overflow-x-auto lg:hidden">
+        <nav className="flex max-w-full gap-2 overflow-x-auto pb-1 lg:hidden">
           {appRoutes.map((route) => (
             <NavLink
               key={route.path}
               to={`/${route.path}`}
               className={({ isActive }) =>
                 [
-                  'whitespace-nowrap rounded px-3 py-2 text-sm font-medium',
+                  'whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium transition',
                   isActive
                     ? 'bg-brand-700 text-white'
                     : 'bg-slate-100 text-slate-600',

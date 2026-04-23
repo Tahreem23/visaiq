@@ -12,44 +12,44 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { KPICard, SectionCard } from '../components/ui';
+import {
+  KPICard,
+  SectionCard,
+  StatusBadge,
+  type StatusBadgeStatus,
+} from '../components/ui';
 
-const decisionMix = [
-  { name: 'Auto Processed', value: 70, color: '#2563eb' },
-  { name: 'Manual Review', value: 22, color: '#f59e0b' },
-  { name: 'Escalated', value: 8, color: '#e11d48' },
-];
+type CaseStatus = 'auto-approved' | 'manual-review' | 'escalated';
+
+type CaseOutcome = {
+  applicantName: string;
+  confidence: number;
+  riskLevel: string;
+  scenario: string;
+  status: CaseStatus;
+  statusLabel: string;
+  decidedAt: string;
+};
+
+const baseCounts = {
+  auto: 868,
+  review: 273,
+  escalated: 99,
+};
 
 const processingTime = [
   { stage: 'Before AI', hours: 72 },
   { stage: 'After AI', hours: 28 },
 ];
 
-const applicationsOverTime = [
-  { month: 'Jan', applications: 820 },
-  { month: 'Feb', applications: 880 },
-  { month: 'Mar', applications: 940 },
-  { month: 'Apr', applications: 1080 },
-  { month: 'May', applications: 1210 },
-  { month: 'Jun', applications: 1390 },
-];
-
-const metrics = [
-  {
-    title: 'Cost Savings',
-    value: '50%',
-    description: 'Estimated reduction in operational processing cost.',
-  },
-  {
-    title: 'Workload Reduction',
-    value: '42%',
-    description: 'Manual cases shifted to exception-based review.',
-  },
-  {
-    title: 'Throughput Increase',
-    value: '2x',
-    description: 'More applications processed with the same review team.',
-  },
+const baseTrend = [
+  { day: 'Mon', applications: 176 },
+  { day: 'Tue', applications: 188 },
+  { day: 'Wed', applications: 204 },
+  { day: 'Thu', applications: 216 },
+  { day: 'Fri', applications: 232 },
+  { day: 'Sat', applications: 118 },
+  { day: 'Sun', applications: 106 },
 ];
 
 const tooltipStyle = {
@@ -59,10 +59,144 @@ const tooltipStyle = {
   color: '#0f172a',
 };
 
+function getStoredOutcome(): CaseOutcome | null {
+  const storedOutcome = sessionStorage.getItem('visaiq.caseOutcome');
+
+  if (!storedOutcome) {
+    return null;
+  }
+
+  try {
+    return JSON.parse(storedOutcome) as CaseOutcome;
+  } catch {
+    return null;
+  }
+}
+
+function getBadgeStatus(status: CaseStatus): StatusBadgeStatus {
+  if (status === 'auto-approved') {
+    return 'approved';
+  }
+
+  if (status === 'escalated') {
+    return 'escalated';
+  }
+
+  return 'review';
+}
+
+function getContributionLabel(status: CaseStatus) {
+  if (status === 'auto-approved') {
+    return 'contributed to auto-processed volume';
+  }
+
+  if (status === 'escalated') {
+    return 'increased escalated case volume and anomaly alerts';
+  }
+
+  return 'increased manual review volume';
+}
+
+function percent(value: number, total: number) {
+  return `${Math.round((value / total) * 100)}%`;
+}
+
 export default function Dashboard() {
+  const outcome = getStoredOutcome();
+  const counts = { ...baseCounts };
+
+  if (outcome?.status === 'auto-approved') {
+    counts.auto += 1;
+  }
+
+  if (outcome?.status === 'manual-review') {
+    counts.review += 1;
+  }
+
+  if (outcome?.status === 'escalated') {
+    counts.escalated += 1;
+  }
+
+  const total = counts.auto + counts.review + counts.escalated;
+  const anomalyAlerts =
+    17 + (outcome?.status === 'manual-review' || outcome?.status === 'escalated' ? 1 : 0);
+  const workloadReduction = outcome?.status === 'auto-approved' ? '43%' : '42%';
+  const costReduction = outcome?.status === 'auto-approved' ? '51%' : '50%';
+  const trend = baseTrend.map((item, index) => ({
+    ...item,
+    applications: index === baseTrend.length - 1 && outcome ? item.applications + 1 : item.applications,
+  }));
+
+  const decisionMix = [
+    {
+      key: 'auto-approved',
+      name: 'Auto Processed',
+      value: counts.auto,
+      percent: percent(counts.auto, total),
+      color: '#2563eb',
+    },
+    {
+      key: 'manual-review',
+      name: 'Manual Review',
+      value: counts.review,
+      percent: percent(counts.review, total),
+      color: '#f59e0b',
+    },
+    {
+      key: 'escalated',
+      name: 'Escalated',
+      value: counts.escalated,
+      percent: percent(counts.escalated, total),
+      color: '#e11d48',
+    },
+  ];
+
+  const metrics = [
+    {
+      title: 'Total Applications Processed',
+      value: total.toLocaleString('en-US'),
+      description: outcome ? 'Includes the current demo case.' : 'Baseline operational model.',
+    },
+    {
+      title: '% Auto-Processed',
+      value: percent(counts.auto, total),
+      description: 'Cases eligible for automated routing.',
+    },
+    {
+      title: '% Manual Review',
+      value: percent(counts.review, total),
+      description: 'Cases requiring reviewer judgment.',
+    },
+    {
+      title: '% Escalated',
+      value: percent(counts.escalated, total),
+      description: 'Cases routed to high-priority exception handling.',
+    },
+    {
+      title: 'Avg Processing Time',
+      value: '72h -> 28h',
+      description: 'Before vs after AI-assisted processing.',
+    },
+    {
+      title: 'Workload Reduction',
+      value: workloadReduction,
+      description: 'Estimated manual review capacity released.',
+    },
+    {
+      title: 'Cost Reduction',
+      value: costReduction,
+      description: 'Estimated reduction in operating cost.',
+    },
+    {
+      title: 'Anomaly Alerts',
+      value: anomalyAlerts,
+      description: 'Alerts generated by suspicious or exception cases.',
+    },
+  ];
+
   return (
     <section className="mx-auto max-w-7xl space-y-6">
-      <div className="rounded border border-slate-200 bg-white p-6 shadow-soft">
+      <div className="enterprise-surface p-6">
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
           Performance Dashboard
         </p>
@@ -70,12 +204,28 @@ export default function Dashboard() {
           VisaIQ operational impact
         </h2>
         <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">
-          Executive view of automation rates, cycle-time reduction, throughput,
-          and workload relief from AI-assisted visa processing.
+          Current operational model with the latest demo case reflected in
+          routing, throughput, workload, and anomaly metrics.
         </p>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
+      {outcome ? (
+        <div className="rounded-lg border border-brand-100 bg-brand-50 px-5 py-4">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-brand-900">
+                Current case impact: {outcome.applicantName}
+              </p>
+              <p className="mt-1 text-sm leading-6 text-brand-800">
+                {outcome.scenario} {getContributionLabel(outcome.status)}.
+              </p>
+            </div>
+            <StatusBadge status={getBadgeStatus(outcome.status)} />
+          </div>
+        </div>
+      ) : null}
+
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {metrics.map((metric) => (
           <KPICard
             description={metric.description}
@@ -88,8 +238,8 @@ export default function Dashboard() {
 
       <div className="grid gap-6 xl:grid-cols-[0.9fr_1.1fr]">
         <SectionCard
-          title="Auto vs manual vs escalated"
-          description="70% of applications are eligible for automated processing."
+          title="Auto vs review vs escalated"
+          description="Routing mix after the current case contribution."
         >
           <div className="grid gap-4 md:grid-cols-[1fr_0.85fr] md:items-center">
             <div className="h-72">
@@ -107,30 +257,46 @@ export default function Dashboard() {
                       <Cell fill={item.color} key={item.name} />
                     ))}
                   </Pie>
-                  <Tooltip formatter={(value) => `${value}%`} />
+                  <Tooltip
+                    formatter={(value) => Number(value ?? 0).toLocaleString()}
+                  />
                 </PieChart>
               </ResponsiveContainer>
             </div>
             <div className="space-y-3">
-              {decisionMix.map((item) => (
-                <div
-                  className="flex items-center justify-between rounded border border-slate-200 bg-slate-50 p-3"
-                  key={item.name}
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className="h-3 w-3 rounded-full"
-                      style={{ backgroundColor: item.color }}
-                    />
-                    <p className="text-sm font-medium text-slate-700">
-                      {item.name}
+              {decisionMix.map((item) => {
+                const isCurrentContribution = outcome?.status === item.key;
+
+                return (
+                  <div
+                    className={[
+                      'enterprise-muted-surface flex items-center justify-between p-3',
+                      isCurrentContribution ? 'ring-2 ring-brand-100' : '',
+                    ].join(' ')}
+                    key={item.name}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="h-3 w-3 rounded-full"
+                        style={{ backgroundColor: item.color }}
+                      />
+                      <div>
+                        <p className="text-sm font-medium text-slate-700">
+                          {item.name}
+                        </p>
+                        {isCurrentContribution ? (
+                          <p className="text-xs font-medium text-brand-700">
+                            Current case added here
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <p className="text-sm font-semibold tabular-nums text-slate-950">
+                      {item.percent}
                     </p>
                   </div>
-                  <p className="text-sm font-semibold tabular-nums text-slate-950">
-                    {item.value}%
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         </SectionCard>
@@ -170,15 +336,15 @@ export default function Dashboard() {
       </div>
 
       <SectionCard
-        title="Applications over time"
-        description="Higher throughput as more low-risk cases move through automation."
+        title="Daily processing trend"
+        description="Current case appears in the latest daily processing volume."
       >
         <div className="h-80">
           <ResponsiveContainer height="100%" width="100%">
-            <LineChart data={applicationsOverTime} margin={{ top: 12, right: 16 }}>
+            <LineChart data={trend} margin={{ top: 12, right: 16 }}>
               <CartesianGrid stroke="#e2e8f0" strokeDasharray="3 3" />
               <XAxis
-                dataKey="month"
+                dataKey="day"
                 stroke="#64748b"
                 tick={{ fill: '#64748b', fontSize: 12 }}
                 tickLine={false}

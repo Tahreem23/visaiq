@@ -41,12 +41,12 @@ function FlowRow({
   steps: string[];
 }) {
   return (
-    <div className="rounded border border-slate-200 bg-slate-50 p-4">
+    <div className="enterprise-muted-surface p-4">
       <p className="text-sm font-semibold text-slate-700">{label}</p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
         {steps.map((step, index) => (
           <div key={step} className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <div className="rounded border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800 shadow-sm">
+            <div className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-800 shadow-sm">
               {step}
             </div>
             {index < steps.length - 1 ? (
@@ -62,7 +62,7 @@ function FlowRow({
 export default function Overview() {
   return (
     <section className="mx-auto max-w-7xl space-y-6">
-      <div className="flex flex-col gap-5 rounded border border-slate-200 bg-white p-6 shadow-soft lg:flex-row lg:items-center lg:justify-between">
+      <div className="enterprise-surface flex flex-col gap-5 p-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
             VisaIQ Overview

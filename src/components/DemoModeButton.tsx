@@ -50,7 +50,7 @@ export default function DemoModeButton({
       {isOpen ? (
         <div
           className={[
-            'absolute z-40 w-80 rounded border border-slate-200 bg-white p-2 shadow-soft',
+            'absolute z-40 w-80 overflow-hidden rounded-lg border border-slate-200 bg-white p-2 shadow-panel',
             floating ? 'bottom-14 right-0' : 'right-0 top-12',
           ].join(' ')}
         >
@@ -60,7 +60,7 @@ export default function DemoModeButton({
           <div className="space-y-1">
             {demoScenarios.map((scenario) => (
               <button
-                className="w-full rounded px-3 py-3 text-left transition hover:bg-brand-50 focus:bg-brand-50 focus:outline-none"
+                className="w-full rounded-md px-3 py-3 text-left transition duration-200 hover:bg-brand-50 focus:bg-brand-50 focus:outline-none"
                 key={scenario.id}
                 onClick={() => handleSelectDemo(scenario.id)}
                 type="button"

@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Button,
-  ScoreCard,
   SectionCard,
   StatusBadge,
   type StatusBadgeStatus,
@@ -12,12 +12,19 @@ import {
   type ApplicationDocument,
   type ApplicationInput,
 } from '../lib/aiEngine';
-import {
-  cleanDemoApplication,
-  clearDemoApplication,
-  completeDemoMode,
-  isDemoModeActive,
-} from '../lib/demoMode';
+import { cleanDemoApplication } from '../lib/demoMode';
+
+type CaseStatus = 'auto-approved' | 'manual-review' | 'escalated';
+
+type CaseOutcome = {
+  applicantName: string;
+  confidence: number;
+  riskLevel: string;
+  scenario: string;
+  status: CaseStatus;
+  statusLabel: string;
+  decidedAt: string;
+};
 
 function getStoredApplication(): ApplicationInput {
   const storedApplication = sessionStorage.getItem('visaiq.application');
@@ -33,18 +40,18 @@ function getStoredApplication(): ApplicationInput {
   }
 }
 
-function getRecommendationStatus(
-  decision: AnalysisResult['decision'],
-): StatusBadgeStatus {
-  if (decision === 'auto') {
-    return 'approved';
+function getStoredAnalysis(application: ApplicationInput): AnalysisResult {
+  const storedAnalysis = sessionStorage.getItem('visaiq.analysis');
+
+  if (!storedAnalysis) {
+    return analyzeApplication(application);
   }
 
-  if (decision === 'escalate') {
-    return 'escalated';
+  try {
+    return JSON.parse(storedAnalysis) as AnalysisResult;
+  } catch {
+    return analyzeApplication(application);
   }
-
-  return 'review';
 }
 
 function normalizeDocuments(
@@ -61,141 +68,272 @@ function formatCurrency(value: string | number) {
   }
 
   return new Intl.NumberFormat('en-US', {
+    currency: 'USD',
     maximumFractionDigits: 0,
     style: 'currency',
-    currency: 'USD',
   }).format(numericValue);
 }
 
-function statusLabel(status: StatusBadgeStatus) {
-  if (status === 'approved') {
-    return 'Approved';
+function getRecommendedStatus(decision: AnalysisResult['decision']): CaseStatus {
+  if (decision === 'auto') {
+    return 'auto-approved';
+  }
+
+  if (decision === 'escalate') {
+    return 'escalated';
+  }
+
+  return 'manual-review';
+}
+
+function getStatusLabel(status: CaseStatus) {
+  if (status === 'auto-approved') {
+    return 'Auto-Approved';
   }
 
   if (status === 'escalated') {
     return 'Escalated';
   }
 
-  return 'Review';
+  return 'Manual Review Required';
+}
+
+function getStatusBadge(status: CaseStatus): StatusBadgeStatus {
+  if (status === 'auto-approved') {
+    return 'approved';
+  }
+
+  if (status === 'escalated') {
+    return 'escalated';
+  }
+
+  return 'review';
+}
+
+function getRiskLevel(result: AnalysisResult) {
+  if (result.decision === 'escalate' || result.anomalyScore < 45) {
+    return 'High';
+  }
+
+  if (
+    result.decision === 'review' ||
+    result.consistencyScore < 75 ||
+    result.dataQualityScore < 75
+  ) {
+    return 'Medium';
+  }
+
+  return 'Low';
+}
+
+function saveOutcome(outcome: CaseOutcome) {
+  sessionStorage.setItem('visaiq.caseOutcome', JSON.stringify(outcome));
+}
+
+function getScoreToneClass(score: number) {
+  if (score >= 80) {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-700';
+  }
+
+  if (score >= 50) {
+    return 'border-amber-200 bg-amber-50 text-amber-700';
+  }
+
+  return 'border-rose-200 bg-rose-50 text-rose-700';
+}
+
+function DecisionActionButton({
+  children,
+  isActive,
+  onClick,
+}: {
+  children: string;
+  isActive: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={[
+        'inline-flex min-h-10 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold transition duration-200',
+        isActive
+          ? 'bg-brand-700 text-white shadow-sm shadow-blue-900/10'
+          : 'border border-slate-300 bg-white text-slate-700 shadow-sm hover:border-slate-400 hover:bg-slate-50',
+      ].join(' ')}
+      onClick={onClick}
+      type="button"
+    >
+      {children}
+    </button>
+  );
 }
 
 export default function Decision() {
-  const [resetKey, setResetKey] = useState(0);
-  const application = useMemo(getStoredApplication, [resetKey]);
-  const result = useMemo(() => analyzeApplication(application), [application]);
-  const recommendation = getRecommendationStatus(result.decision);
-  const [status, setStatus] = useState<StatusBadgeStatus>(recommendation);
+  const navigate = useNavigate();
+  const application = useMemo(getStoredApplication, []);
+  const result = useMemo(() => getStoredAnalysis(application), [application]);
+  const scenario = sessionStorage.getItem('visaiq.scenario') || 'Submitted case';
+  const recommendedStatus = getRecommendedStatus(result.decision);
+  const [status, setStatus] = useState<CaseStatus>(recommendedStatus);
+  const [confirmation, setConfirmation] = useState('');
   const documents = normalizeDocuments(application.documents);
+  const riskLevel = getRiskLevel(result);
+  const statusLabel = getStatusLabel(status);
 
-  useEffect(() => {
-    setStatus(recommendation);
-  }, [recommendation]);
+  function handleDecisionAction(nextStatus: CaseStatus) {
+    const nextStatusLabel = getStatusLabel(nextStatus);
+    const outcome: CaseOutcome = {
+      applicantName: application.name,
+      confidence: result.finalConfidenceScore,
+      riskLevel,
+      scenario,
+      status: nextStatus,
+      statusLabel: nextStatusLabel,
+      decidedAt: new Date().toISOString(),
+    };
 
-  useEffect(() => {
-    if (!isDemoModeActive()) {
-      return;
-    }
-
-    const timeout = window.setTimeout(() => {
-      completeDemoMode();
-    }, 12000);
-
-    return () => window.clearTimeout(timeout);
-  }, []);
-
-  function resetDecision() {
-    clearDemoApplication();
-    setResetKey((currentKey) => currentKey + 1);
-    setStatus(
-      getRecommendationStatus(analyzeApplication(cleanDemoApplication).decision),
-    );
+    setStatus(nextStatus);
+    setConfirmation(`${nextStatusLabel} recorded for ${application.name}.`);
+    saveOutcome(outcome);
   }
 
   const dataSummary = [
     ['Applicant', application.name],
+    ['Case Type', application.visaType],
     ['Age', application.age],
     ['Nationality', application.nationality],
     ['Job', application.job],
     ['Salary', formatCurrency(application.salary)],
-    ['Visa Type', application.visaType],
     ['Duration', application.duration],
+  ];
+
+  const validationSummary = [
+    {
+      label: 'Required fields',
+      passed: result.dataQualityScore >= 60,
+      detail: 'Core intake data is present for review.',
+    },
+    {
+      label: 'Document authenticity',
+      passed: result.documentAuthenticityScore >= 70,
+      detail: result.scoreExplanations.documentAuthenticityScore,
+    },
+    {
+      label: 'Cross validation',
+      passed: result.consistencyScore >= 70,
+      detail: result.scoreExplanations.consistencyScore,
+    },
+    {
+      label: 'Anomaly screening',
+      passed: result.anomalyScore >= 50,
+      detail: result.scoreExplanations.anomalyScore,
+    },
   ];
 
   return (
     <section className="mx-auto max-w-7xl space-y-6">
-      <div className="rounded border border-slate-200 bg-white p-6 shadow-soft">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="enterprise-surface p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
               Decision
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-              Final decision workspace
+              Case outcome for {application.name}
             </h2>
             <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">
-              Review the AI recommendation, confidence score, rationale, and
-              extracted applicant data before confirming the case outcome.
+              {scenario} · {application.visaType}
             </p>
           </div>
-          <div className="flex items-center gap-3">
-            <StatusBadge status={status} />
-            <p className="text-sm font-semibold text-slate-700">
-              {statusLabel(status)}
+          <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-4">
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+              Final Status
             </p>
+            <div className="mt-2 flex flex-wrap items-center gap-3">
+              <StatusBadge status={getStatusBadge(status)} />
+              <p className="text-lg font-semibold text-slate-950">
+                {statusLabel}
+              </p>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
-        <ScoreCard
-          description={result.scoreExplanations.finalConfidenceScore}
-          score={result.finalConfidenceScore}
-          title="Confidence Score"
-        />
+      {confirmation ? (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4 text-sm font-medium text-emerald-800">
+          {confirmation} You can now view how this case affects the operational
+          dashboard.
+        </div>
+      ) : null}
 
-        <SectionCard title="Decision actions">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <Button onClick={() => setStatus('approved')}>Approve</Button>
-            <Button onClick={() => setStatus('review')} variant="secondary">
-              Send to Manual
-            </Button>
-            <Button onClick={() => setStatus('escalated')} variant="secondary">
-              Escalate
-            </Button>
-            <Button onClick={resetDecision} variant="secondary">
-              Reset
-            </Button>
-          </div>
-        </SectionCard>
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className="enterprise-surface p-5">
+          <p className="text-sm font-semibold text-slate-500">
+            Confidence Score
+          </p>
+          <p
+            className={[
+              'mt-3 inline-flex rounded-md border px-3 py-2 text-3xl font-semibold tracking-tight tabular-nums',
+              getScoreToneClass(result.finalConfidenceScore),
+            ].join(' ')}
+          >
+            {result.finalConfidenceScore}
+          </p>
+        </div>
+        <div className="enterprise-surface p-5">
+          <p className="text-sm font-semibold text-slate-500">Risk Level</p>
+          <p className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
+            {riskLevel}
+          </p>
+        </div>
+        <div className="enterprise-surface p-5">
+          <p className="text-sm font-semibold text-slate-500">Case Type</p>
+          <p className="mt-3 text-2xl font-semibold tracking-tight text-slate-950">
+            {application.visaType}
+          </p>
+        </div>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
-        <SectionCard
-          title="Reasons"
-          description="Generated rationale behind the current AI recommendation."
-        >
-          <div className="space-y-3">
-            {result.reasons.map((reason) => (
-              <div
-                className="rounded border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700"
-                key={reason}
-              >
-                {reason}
-              </div>
-            ))}
-          </div>
-        </SectionCard>
+      <SectionCard title="Decision actions">
+        <div className="grid gap-3 md:grid-cols-5">
+          <DecisionActionButton
+            isActive={status === 'auto-approved'}
+            onClick={() => handleDecisionAction('auto-approved')}
+          >
+            Approve
+          </DecisionActionButton>
+          <DecisionActionButton
+            isActive={status === 'manual-review'}
+            onClick={() => handleDecisionAction('manual-review')}
+          >
+            Send to Manual Review
+          </DecisionActionButton>
+          <DecisionActionButton
+            isActive={status === 'escalated'}
+            onClick={() => handleDecisionAction('escalated')}
+          >
+            Escalate
+          </DecisionActionButton>
+          <Button onClick={() => navigate('/intake')} variant="secondary">
+            Back to Intake
+          </Button>
+          <Button
+            disabled={!confirmation}
+            onClick={() => navigate('/dashboard')}
+            variant={confirmation ? 'primary' : 'secondary'}
+          >
+            View Dashboard Impact
+          </Button>
+        </div>
+      </SectionCard>
 
+      <div className="grid gap-6 lg:grid-cols-[1fr_1fr]">
         <SectionCard
           title="Extracted data summary"
-          description="Applicant data captured during intake and used by the mock AI engine."
+          description="Data used by the AI and rules engines for this case."
         >
           <div className="grid gap-3 sm:grid-cols-2">
             {dataSummary.map(([label, value]) => (
-              <div
-                className="rounded border border-slate-200 bg-slate-50 p-4"
-                key={label}
-              >
+              <div className="enterprise-muted-surface p-4" key={label}>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                   {label}
                 </p>
@@ -206,33 +344,75 @@ export default function Decision() {
             ))}
           </div>
         </SectionCard>
+
+        <SectionCard
+          title="Validation summary"
+          description="Pass/fail checks behind the routed outcome."
+        >
+          <div className="space-y-3">
+            {validationSummary.map((item) => (
+              <div className="flex gap-3" key={item.label}>
+                <span
+                  className={[
+                    'mt-1 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-xs font-bold',
+                    item.passed
+                      ? 'bg-emerald-100 text-emerald-700'
+                      : 'bg-rose-100 text-rose-700',
+                  ].join(' ')}
+                >
+                  {item.passed ? '\u2713' : '\u00d7'}
+                </span>
+                <div>
+                  <p className="text-sm font-semibold text-slate-900">
+                    {item.label}
+                  </p>
+                  <p className="mt-1 text-sm leading-6 text-slate-600">
+                    {item.detail}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
       </div>
 
-      <SectionCard
-        title="Document evidence"
-        description="Uploaded or simulated documents used in the decision."
-      >
-        <div className="grid gap-3 md:grid-cols-3">
-          {documents.map((document) => (
-            <div
-              className="rounded border border-slate-200 bg-slate-50 p-4"
-              key={`${document.label}-${document.fileName}`}
-            >
-              <p className="text-sm font-semibold text-slate-900">
-                {document.label}
+      <div className="grid gap-6 lg:grid-cols-[0.9fr_1.1fr]">
+        <SectionCard
+          compact
+          showDivider={false}
+          title="Top reasons for outcome"
+        >
+          <div className="space-y-2">
+            {result.reasons.slice(0, 3).map((reason) => (
+              <p className="text-sm leading-5 text-slate-700" key={reason}>
+                {reason}
               </p>
-              <p className="mt-2 break-words text-sm text-slate-700">
-                {document.fileName || 'No file provided'}
-              </p>
-              {document.note ? (
-                <p className="mt-2 text-xs leading-5 text-slate-500">
-                  {document.note}
+            ))}
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          compact
+          showDivider={false}
+          title="Document evidence"
+        >
+          <div className="grid gap-2 md:grid-cols-3">
+            {documents.map((document) => (
+              <div
+                className="rounded-md bg-slate-50/70 px-3 py-2"
+                key={`${document.label}-${document.fileName}`}
+              >
+                <p className="text-sm font-semibold text-slate-900">
+                  {document.label}
                 </p>
-              ) : null}
-            </div>
-          ))}
-        </div>
-      </SectionCard>
+                <p className="mt-1 break-words text-sm text-slate-700">
+                  {document.fileName || 'No file provided'}
+                </p>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      </div>
     </section>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import DemoModeButton from '../components/DemoModeButton';
 import { Button, ScoreCard, SectionCard, StatusBadge } from '../components/ui';
 import {
   analyzeApplication,
@@ -7,9 +8,10 @@ import {
   type ApplicationInput,
 } from '../lib/aiEngine';
 import {
-  cleanDemoApplication,
   completeDemoMode,
-  isDemoModeActive,
+  completeReviewRun,
+  isReviewRunActive,
+  startReviewRun,
 } from '../lib/demoMode';
 
 type PipelineStep = {
@@ -20,17 +22,17 @@ type PipelineStep = {
   score?: number;
 };
 
-function getStoredApplication(): ApplicationInput {
+function getStoredApplication(): ApplicationInput | null {
   const storedApplication = sessionStorage.getItem('visaiq.application');
 
   if (!storedApplication) {
-    return cleanDemoApplication;
+    return null;
   }
 
   try {
     return JSON.parse(storedApplication) as ApplicationInput;
   } catch {
-    return cleanDemoApplication;
+    return null;
   }
 }
 
@@ -44,6 +46,18 @@ function getDecisionStatus(decision: AnalysisResult['decision']) {
   }
 
   return 'review';
+}
+
+function getDecisionTone(decision: AnalysisResult['decision']) {
+  if (decision === 'auto') {
+    return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+  }
+
+  if (decision === 'escalate') {
+    return 'border-rose-200 bg-rose-50 text-rose-800';
+  }
+
+  return 'border-amber-200 bg-amber-50 text-amber-800';
 }
 
 function formatDecision(decision: AnalysisResult['decision']) {
@@ -159,9 +173,9 @@ function PipelineCard({
   return (
     <article
       className={[
-        'rounded border bg-white p-4 shadow-sm transition',
+        'rounded-lg border bg-white p-4 shadow-sm transition duration-300',
         isComplete
-          ? 'border-brand-100'
+          ? 'border-brand-100 shadow-sm'
           : isLoading
             ? 'border-brand-300 ring-2 ring-brand-100'
             : 'border-slate-200 opacity-70',
@@ -233,7 +247,7 @@ function EngineMetric({
   isReady: boolean;
 }) {
   return (
-    <div className="rounded border border-slate-200 bg-slate-50 p-3">
+    <div className="enterprise-muted-surface p-3 transition duration-300">
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm font-semibold text-slate-800">{label}</p>
         <p className="text-sm font-semibold tabular-nums text-slate-700">
@@ -256,20 +270,51 @@ function EngineMetric({
   );
 }
 
+function CheckItem({
+  children,
+  passed = true,
+}: {
+  children: string;
+  passed?: boolean;
+}) {
+  return (
+    <div className="flex items-start gap-2.5 text-sm leading-6 text-slate-700">
+      <span
+        className={[
+          'mt-1 flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-[10px] font-bold',
+          passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700',
+        ].join(' ')}
+      >
+        {passed ? '✓' : '×'}
+      </span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
 export default function AIReview() {
   const navigate = useNavigate();
   const [runKey, setRunKey] = useState(0);
   const [activeStep, setActiveStep] = useState(0);
   const application = useMemo(getStoredApplication, [runKey]);
-  const result = useMemo(() => analyzeApplication(application), [application]);
-  const pipelineSteps = useMemo(() => getPipelineSteps(result), [result]);
+  const result = useMemo(
+    () => (application ? analyzeApplication(application) : null),
+    [application],
+  );
+  const pipelineSteps = useMemo(
+    () => (result ? getPipelineSteps(result) : []),
+    [result],
+  );
   const scenario = sessionStorage.getItem('visaiq.scenario') || 'Demo case';
   const isPipelineComplete = activeStep >= pipelineSteps.length;
 
   useEffect(() => {
-    setActiveStep(0);
-    const stepDuration = isDemoModeActive() ? 4200 : 700;
+    if (!application || !isReviewRunActive()) {
+      setActiveStep(pipelineSteps.length);
+      return;
+    }
 
+    setActiveStep(0);
     const interval = window.setInterval(() => {
       setActiveStep((currentStep) => {
         if (currentStep >= pipelineSteps.length) {
@@ -279,85 +324,163 @@ export default function AIReview() {
 
         return currentStep + 1;
       });
-    }, stepDuration);
+    }, 4200);
 
     return () => window.clearInterval(interval);
-  }, [pipelineSteps.length, runKey]);
+  }, [application, pipelineSteps.length, runKey]);
 
   useEffect(() => {
-    if (!isDemoModeActive() || activeStep < pipelineSteps.length) {
+    if (!isReviewRunActive() || activeStep < pipelineSteps.length) {
       return;
     }
 
+    completeReviewRun();
     completeDemoMode();
-  }, [activeStep, pipelineSteps.length]);
+    sessionStorage.setItem('visaiq.analysis', JSON.stringify(result));
+  }, [activeStep, pipelineSteps.length, result]);
+
+  function handleRunAgain() {
+    startReviewRun();
+    setRunKey((currentKey) => currentKey + 1);
+  }
+
+  if (!application || !result) {
+    return (
+      <section className="mx-auto max-w-7xl space-y-6">
+        <div className="enterprise-surface p-6">
+          <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
+            AI Review
+          </p>
+          <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
+            No application selected
+          </h2>
+          <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600">
+            Select a demo case or submit an application from Intake to start an
+            AI review.
+          </p>
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            <DemoModeButton floating={false} />
+            <Button onClick={() => navigate('/intake')} variant="secondary">
+              Go to Intake
+            </Button>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto max-w-7xl space-y-6">
-      <div className="rounded border border-slate-200 bg-white p-6 shadow-soft">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
+      <div className="enterprise-surface p-6">
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
               AI Review
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-tight text-slate-950">
-              Step-by-step application analysis
+              Application analysis
             </h2>
-            <p className="mt-3 max-w-3xl text-base leading-7 text-slate-600">
-              VisaIQ separates deterministic rules from AI scoring so reviewers
-              can see exactly how an application moves from intake to decision.
+            <p className="mt-3 max-w-2xl text-base leading-7 text-slate-600">
+              Review engine output and move the case to decision when ready.
             </p>
           </div>
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <StatusBadge status={getDecisionStatus(result.decision)} />
-            {isPipelineComplete ? (
-              <Button onClick={() => navigate('/decision')}>Make Decision</Button>
-            ) : null}
-            <Button
-              onClick={() => setRunKey((currentKey) => currentKey + 1)}
-              variant="secondary"
-            >
-              Run Review Again
-            </Button>
+
+          <div className="w-full rounded-lg border border-slate-200 bg-slate-50/80 p-4 lg:w-[25rem]">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  AI Result
+                </p>
+                {isPipelineComplete ? (
+                  <div
+                    className={[
+                      'mt-2 inline-flex rounded-md border px-3 py-2 text-lg font-semibold',
+                      getDecisionTone(result.decision),
+                    ].join(' ')}
+                  >
+                    {formatDecision(result.decision)}
+                  </div>
+                ) : (
+                  <div className="mt-2 inline-flex items-center gap-2 rounded-md border border-brand-100 bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-800">
+                    <span className="h-2 w-2 animate-pulse rounded-full bg-brand-700" />
+                    Analysis running
+                  </div>
+                )}
+              </div>
+              {isPipelineComplete ? (
+                <StatusBadge status={getDecisionStatus(result.decision)} />
+              ) : null}
+            </div>
+
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <Button
+                className="w-full"
+                disabled={!isPipelineComplete}
+                onClick={() => navigate('/decision')}
+              >
+                Make Decision
+              </Button>
+              <Button
+                className="w-full"
+                onClick={handleRunAgain}
+                variant="secondary"
+              >
+                Run Again
+              </Button>
+            </div>
           </div>
         </div>
       </div>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <ScoreCard
-          description={result.scoreExplanations.documentAuthenticityScore}
-          score={result.documentAuthenticityScore}
-          title="Authenticity"
-        />
-        <ScoreCard
-          description={result.scoreExplanations.plausibilityScore}
-          score={result.plausibilityScore}
-          title="Plausibility"
-        />
-        <ScoreCard
-          description={result.scoreExplanations.finalConfidenceScore}
-          score={result.finalConfidenceScore}
-          title="Final Confidence"
-        />
-      </div>
+      {isPipelineComplete ? (
+        <div className="grid gap-4 md:grid-cols-3">
+          <ScoreCard
+            description={result.scoreExplanations.documentAuthenticityScore}
+            score={result.documentAuthenticityScore}
+            title="Authenticity"
+          />
+          <ScoreCard
+            description={result.scoreExplanations.plausibilityScore}
+            score={result.plausibilityScore}
+            title="Plausibility"
+          />
+          <ScoreCard
+            description={result.scoreExplanations.finalConfidenceScore}
+            score={result.finalConfidenceScore}
+            title="Final Confidence"
+          />
+        </div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-3">
+          {['Authenticity', 'Plausibility', 'Final Confidence'].map((title) => (
+            <div className="enterprise-surface min-h-40 p-5" key={title}>
+              <p className="text-sm font-semibold text-slate-500">{title}</p>
+              <div className="mt-4 h-8 w-24 animate-pulse rounded bg-slate-100" />
+              <div className="mt-4 h-2 animate-pulse rounded-full bg-slate-100" />
+              <p className="mt-3 text-sm leading-6 text-slate-500">
+                Score will appear after review completes.
+              </p>
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[0.85fr_1.15fr]">
         <div className="space-y-6">
           <SectionCard
+            compact
+            showDivider={false}
             title="Rules Engine"
             description="Deterministic policy and completeness checks."
           >
-            <div className="space-y-3">
+            <div className="space-y-2">
               {[
                 'Passport validity confirmed against uploaded passport file.',
                 'Required fields checked: name, age, nationality, job, salary, visa type, and duration.',
               ].map((item) => (
-                <div
-                  className="rounded border border-slate-200 bg-slate-50 p-3 text-sm leading-6 text-slate-700"
-                  key={item}
-                >
+                <CheckItem key={item}>
                   {item}
-                </div>
+                </CheckItem>
               ))}
             </div>
           </SectionCard>
@@ -401,7 +524,7 @@ export default function AIReview() {
                 Decision
               </p>
               <p className="text-sm font-semibold text-slate-950">
-                {formatDecision(result.decision)}
+                {isPipelineComplete ? formatDecision(result.decision) : 'Pending'}
               </p>
             </div>
           }
@@ -425,17 +548,19 @@ export default function AIReview() {
       </div>
 
       <SectionCard
+        compact
+        showDivider={false}
         title="Review rationale"
         description="Clear reasons generated by the mock AI engine."
       >
-        <div className="grid gap-3 md:grid-cols-2">
+        <div className="space-y-2">
           {result.reasons.map((reason) => (
-            <div
-              className="rounded border border-slate-200 bg-slate-50 p-4 text-sm leading-6 text-slate-700"
+            <CheckItem
               key={reason}
+              passed={result.decision === 'auto'}
             >
               {reason}
-            </div>
+            </CheckItem>
           ))}
         </div>
       </SectionCard>

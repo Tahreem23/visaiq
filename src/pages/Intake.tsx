@@ -1,6 +1,7 @@
 import { ChangeEvent, FormEvent, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Button, SectionCard, StatusBadge } from '../components/ui';
+import { startReviewRun } from '../lib/demoMode';
 
 type IntakeForm = {
   name: string;
@@ -218,7 +219,7 @@ function InputField({
     <label className="block">
       <span className="text-sm font-medium text-slate-700">{field.label}</span>
       <input
-        className="mt-2 w-full rounded border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition focus:border-brand-700 focus:ring-2 focus:ring-brand-100"
+        className="mt-2 w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 shadow-sm outline-none transition duration-200 placeholder:text-slate-400 focus:border-brand-700 focus:ring-2 focus:ring-brand-100"
         min={field.type === 'number' ? 0 : undefined}
         onChange={(event) => onChange(field.key, event.target.value)}
         placeholder={field.placeholder}
@@ -244,7 +245,7 @@ function DocumentUploadBox({
   }
 
   return (
-    <label className="block rounded border border-dashed border-slate-300 bg-slate-50 p-4 transition hover:border-brand-600 hover:bg-brand-50/40">
+    <label className="block rounded-lg border border-dashed border-slate-300 bg-slate-50/80 p-4 transition duration-200 hover:-translate-y-0.5 hover:border-brand-600 hover:bg-brand-50/40 hover:shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-sm font-semibold text-slate-900">{document.label}</p>
@@ -254,7 +255,7 @@ function DocumentUploadBox({
         </div>
         <StatusBadge status={isUploaded ? 'approved' : 'review'} />
       </div>
-      <div className="mt-4 rounded border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
+      <div className="mt-4 rounded-md border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
         {isUploaded ? document.fileName : 'No file selected'}
       </div>
       <input className="sr-only" onChange={handleFileChange} type="file" />
@@ -302,12 +303,13 @@ export default function Intake() {
       }),
     );
     sessionStorage.setItem('visaiq.scenario', activeScenario);
+    startReviewRun();
     navigate('/ai-review');
   }
 
   return (
     <form className="mx-auto max-w-7xl space-y-6" onSubmit={handleSubmit}>
-      <div className="rounded border border-slate-200 bg-white p-6 shadow-soft">
+      <div className="enterprise-surface p-6">
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
             <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
@@ -327,21 +329,21 @@ export default function Intake() {
         </div>
       </div>
 
-      <SectionCard
-        title="Sample scenarios"
-        description="Use a one-click scenario to populate the application and simulate uploaded documents."
-      >
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <section className="enterprise-surface flex flex-col gap-3 p-4 lg:flex-row lg:items-center">
+        <p className="shrink-0 text-sm font-semibold text-slate-950">
+          Sample scenarios
+        </p>
+        <div className="grid flex-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {scenarios.map((scenario) => {
             const isActive = activeScenario === scenario.label;
 
             return (
               <button
                 className={[
-                  'rounded border p-4 text-left shadow-sm transition',
+                  'rounded-lg border px-4 py-3 text-left shadow-sm transition duration-200 focus:outline-none focus:ring-2 focus:ring-brand-100',
                   isActive
-                    ? 'border-brand-700 bg-brand-50 ring-2 ring-brand-100'
-                    : 'border-slate-200 bg-white hover:border-brand-300 hover:bg-slate-50',
+                    ? 'border-brand-700 bg-brand-50 text-brand-900 ring-2 ring-brand-100'
+                    : 'border-brand-200 bg-brand-50/60 text-brand-900 hover:-translate-y-0.5 hover:border-brand-500 hover:bg-brand-50 hover:shadow-panel',
                 ].join(' ')}
                 key={scenario.label}
                 onClick={() => applyScenario(scenario)}
@@ -350,14 +352,11 @@ export default function Intake() {
                 <p className="text-sm font-semibold text-slate-950">
                   {scenario.label}
                 </p>
-                <p className="mt-2 text-sm leading-5 text-slate-600">
-                  {scenario.description}
-                </p>
               </button>
             );
           })}
         </div>
-      </SectionCard>
+      </section>
 
       <div className="grid gap-6 xl:grid-cols-[1.3fr_1fr]">
         <SectionCard

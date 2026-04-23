@@ -92,7 +92,7 @@ function Connector() {
 
 function StageCard({ stage }: { stage: WorkflowStage }) {
   return (
-    <article className="min-w-0 flex-1 rounded border border-slate-200 bg-white shadow-soft">
+    <article className="enterprise-surface min-w-0 flex-1 overflow-hidden transition duration-200 hover:shadow-panel">
       <div className="border-b border-slate-200 p-5">
         <div className="flex items-center gap-3">
           <span className={['h-3 w-3 rounded-full', stage.accent].join(' ')} />
@@ -108,7 +108,7 @@ function StageCard({ stage }: { stage: WorkflowStage }) {
       <div className="space-y-3 p-5">
         {stage.items.map((item) => (
           <div
-            className="rounded border border-slate-200 bg-slate-50 p-4"
+            className="enterprise-muted-surface p-4"
             key={item.title}
           >
             <p className="text-sm font-semibold text-slate-900">{item.title}</p>
@@ -125,7 +125,7 @@ function StageCard({ stage }: { stage: WorkflowStage }) {
 export default function TechnicalWorkflow() {
   return (
     <section className="mx-auto max-w-7xl space-y-6">
-      <div className="rounded border border-slate-200 bg-white p-6 shadow-soft">
+      <div className="enterprise-surface p-6">
         <p className="text-sm font-semibold uppercase tracking-wide text-brand-700">
           Technical Workflow
         </p>
@@ -158,10 +158,10 @@ export default function TechnicalWorkflow() {
           description="Deterministic checks for completeness and policy requirements."
         >
           <div className="space-y-3 text-sm leading-6 text-slate-700">
-            <p className="rounded border border-slate-200 bg-slate-50 p-3">
+            <p className="enterprise-muted-surface p-3">
               Required fields must be present before downstream scoring.
             </p>
-            <p className="rounded border border-slate-200 bg-slate-50 p-3">
+            <p className="enterprise-muted-surface p-3">
               Passport validity and document presence are evaluated consistently.
             </p>
           </div>
@@ -172,10 +172,10 @@ export default function TechnicalWorkflow() {
           description="Probabilistic interpretation for messy evidence and edge cases."
         >
           <div className="space-y-3 text-sm leading-6 text-slate-700">
-            <p className="rounded border border-slate-200 bg-slate-50 p-3">
+            <p className="enterprise-muted-surface p-3">
               Extraction turns unstructured documents into structured facts.
             </p>
-            <p className="rounded border border-slate-200 bg-slate-50 p-3">
+            <p className="enterprise-muted-surface p-3">
               Plausibility, anomaly, authenticity, and quality scores guide routing.
             </p>
           </div>
@@ -186,10 +186,10 @@ export default function TechnicalWorkflow() {
           description="Review teams receive the right case with the right context."
         >
           <div className="space-y-3 text-sm leading-6 text-slate-700">
-            <p className="rounded border border-slate-200 bg-slate-50 p-3">
+            <p className="enterprise-muted-surface p-3">
               High-confidence cases can proceed to auto approval.
             </p>
-            <p className="rounded border border-slate-200 bg-slate-50 p-3">
+            <p className="enterprise-muted-surface p-3">
               Exceptions move to manual queues with reasons and extracted data.
             </p>
           </div>
